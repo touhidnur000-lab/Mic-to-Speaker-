@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#070b1f">
+<title>Mic to Speaker Converter</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #e8ecff;
+    background:
+      radial-gradient(circle at 15% 10%, rgba(124,58,237,.45), transparent 45%),
+      radial-gradient(circle at 85% 90%, rgba(6,182,212,.40), transparent 45%),
+      #070b1f;
+    overflow: hidden;
+  }
+  .orb { position: fixed; border-radius: 50%; filter: blur(70px); opacity: .5; animation: float 9s ease-in-out infinite; z-index: 0; }
+  .orb.a { width: 220px; height: 220px; background: #7c3aed; top: -60px; left: -60px; }
+  .orb.b { width: 260px; height: 260px; background: #06b6d4; bottom: -80px; right: -80px; animation-delay: -4s; }
+  @keyframes float { 50% { transform: translate(25px, 30px) scale(1.12); } }
+
+  .card {
+    position: relative; z-index: 1; width: 92%; max-width: 400px; padding: 26px 22px 22px;
+    border-radius: 28px; text-align: center;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.15);
+    backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+    box-shadow: 0 25px 60px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.2);
+  }
+  h1 {
+    margin: 0; font-size: 24px; font-weight: 800; letter-spacing: .3px;
+    background: linear-gradient(90deg, #a78bfa, #22d3ee, #a78bfa); background-size: 200% auto;
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: shine 4s linear infinite;
+  }
+  @keyframes shine { to { background-position: 200% center; } }
+  .sub { font-size: 13px; color: #94a3d8; margin: 6px 0 18px; }
+
+  .status {
+    display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px;
+    font-size: 13px; background: rgba(255,255,255,.08); margin-bottom: 18px;
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #64748b; }
+  .live .dot { background: #22c55e; box-shadow: 0 0 10px #22c55e; animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .35; } }
+
+  .micwrap { position: relative; width: 140px; height: 140px; margin: 0 auto 14px; }
+  .ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid #22d3ee; opacity: 0; }
+  .live .ring { animation: pulse 2s ease-out infinite; }
+  .live .ring.r2 { animation-delay: 1s; }
+  @keyframes pulse { 0% { transform: scale(.85); opacity: .8; } 100% { transform: scale(1.6); opacity: 0; } }
+  #toggle {
+    position: absolute; inset: 10px; border: 0; border-radius: 50%; cursor: pointer;
+    background: linear-gradient(145deg, #7c3aed, #06b6d4); color: #fff;
+    box-shadow: 0 10px 30px rgba(124,58,237,.6), inset 0 2px 6px rgba(255,255,255,.35);
+    display: flex; align-items: center; justify-content: center; transition: transform .15s, background .3s;
+  }
+  #toggle:active { transform: scale(.94); }
+  #toggle svg { width: 50px; height: 50px; fill: currentColor; }
+  .live #toggle {
+    background: linear-gradient(145deg, #ef4444, #f97316);
+    box-shadow: 0 10px 35px rgba(239,68,68,.65), inset 0 2px 6px rgba(255,255,255,.35);
+  }
+  #btnText { font-weight: 700; font-size: 14px; letter-spacing: .5px; margin-bottom: 18px; }
+
+  .meterbox {
+    padding: 12px 10px 8px; border-radius: 16px; margin-bottom: 20px;
+    background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.1);
+    box-shadow: inset 0 2px 10px rgba(0,0,0,.6);
+  }
+  #meter { width: 100%; height: 120px; display: block; }
+  .scale { display: flex; justify-content: space-between; font-size: 10px; color: #7c88b8; margin-top: 4px; padding: 0 2px; }
+
+  .ctl { text-align: left; margin-bottom: 18px; }
+  .ctl .row { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 8px; color: #cbd5ff; }
+  .ctl .row b { color: #22d3ee; }
+  input[type=range] {
+    -webkit-appearance: none; appearance: none; width: 100%; height: 8px; border-radius: 6px; outline: none;
+    background: linear-gradient(90deg, #7c3aed var(--p,50%), rgba(255,255,255,.15) var(--p,50%));
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 24px; height: 24px; border-radius: 50%; background: #fff;
+    border: 4px solid #22d3ee; box-shadow: 0 2px 10px rgba(34,211,238,.7);
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 4px solid #22d3ee;
+  }
+  .tip { font-size: 12px; color: #8c98c9; line-height: 1.6; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="orb a"></div><div class="orb b"></div>
+
+<div class="card" id="card">
+  <h1>Mic to Speaker Converter</h1>
+  <div class="sub">Turn your phone into a wireless mic</div>
+
+  <div class="status"><span class="dot"></span><span id="status">Mic is off</span></div>
+
+  <div class="micwrap">
+    <div class="ring"></div><div class="ring r2"></div>
+    <button id="toggle" aria-label="Toggle microphone">
+      <svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 6 0zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
+    </button>
+  </div>
+  <div id="btnText">TAP TO TURN MIC ON</div>
+
+  <div class="meterbox">
+    <canvas id="meter"></canvas>
+    <div class="scale"><span>LOW</span><span>MID</span><span>HIGH</span></div>
+  </div>
+
+  <div class="ctl">
+    <div class="row"><span>Mic Volume</span><b id="volVal">100%</b></div>
+    <input type="range" id="vol" min="0" max="200" value="100">
+  </div>
+  <div class="ctl">
+    <div class="row"><span>Echo</span><b id="echoVal">0%</b></div>
+    <input type="range" id="echo" min="0" max="100" value="0">
+  </div>
+
+  <div class="tip">Connect your phone to the Bluetooth speaker first, then turn the mic on. Keep the phone away from the speaker to avoid howling.</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+let ctx = null, stream = null, running = false, raf = null, wakeLock = null;
+let micGain, wet, fb, analyser;
+
+/* ---------- LED level meter (green -> yellow -> red) ---------- */
+const COLS = 16, ROWS = 12;
+const cv = $('meter'), g = cv.getContext('2d');
+const dpr = window.devicePixelRatio || 1;
+let W = 0, H = 0;
+const level = new Array(COLS).fill(0);
+const peak = new Array(COLS).fill(0);
+
+function sizeCanvas() {
+  const r = cv.getBoundingClientRect();
+  W = r.width; H = r.height;
+  cv.width = W * dpr; cv.height = H * dpr;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function segColor(r) {
+  if (r < 7) return [34, 197, 94];    // green
+  if (r < 10) return [250, 204, 21];  // yellow
+  return [239, 68, 68];               // red
+}
+
+function renderMeter() {
+  g.clearRect(0, 0, W, H);
+  const gap = 3;
+  const cw = (W - gap * (COLS - 1)) / COLS;
+  const sh = (H - gap * (ROWS - 1)) / ROWS;
+  for (let c = 0; c < COLS; c++) {
+    const lit = Math.round(level[c] * ROWS);
+    const pk = Math.min(ROWS - 1, Math.round(peak[c] * ROWS) - 1);
+    for (let r = 0; r < ROWS; r++) {
+      const [R, G, B] = segColor(r);
+      const x = c * (cw + gap);
+      const y = H - (r + 1) * sh - r * gap;
+      const on = r < lit;
+      const isPeak = r === pk && pk >= 0;
+      if (on || isPeak) {
+        g.shadowBlur = 10;
+        g.shadowColor = `rgb(${R},${G},${B})`;
+        g.fillStyle = `rgb(${R},${G},${B})`;
+      } else {
+        g.shadowBlur = 0;
+        g.fillStyle = `rgba(${R},${G},${B},0.13)`;
+      }
+      g.beginPath();
+      g.roundRect ? g.roundRect(x, y, cw, sh, 3) : g.rect(x, y, cw, sh);
+      g.fill();
+    }
+  }
+  g.shadowBlur = 0;
+}
+
+function updateMeter() {
+  const data = new Uint8Array(analyser.frequencyBinCount);
+  analyser.getByteFrequencyData(data);
+  for (let c = 0; c < COLS; c++) {
+    const s = Math.floor(Math.pow(c / COLS, 1.6) * 60) + 1;
+    const e = Math.floor(Math.pow((c + 1) / COLS, 1.6) * 60) + 2;
+    let sum = 0;
+    for (let i = s; i < e; i++) sum += data[i];
+    let v = (sum / (e - s)) / 255;
+    v = Math.min(1, v * 1.5);
+    level[c] = Math.max(v, level[c] * 0.82);
+    peak[c] = Math.max(level[c], peak[c] - 0.012);
+  }
+  renderMeter();
+  if (running) raf = requestAnimationFrame(updateMeter);
+}
+
+function resetMeter() {
+  level.fill(0); peak.fill(0);
+  renderMeter();
+}
+
+/* ---------- Audio ---------- */
+function fill(el) {
+  const p = ((el.value - el.min) / (el.max - el.min)) * 100;
+  el.style.setProperty('--p', p + '%');
+}
+
+async function start() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false, channelCount: 1 }
+    });
+  } catch (e) {
+    $('status').textContent = 'Mic permission denied';
+    return;
+  }
+
+  ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  await ctx.resume();
+
+  const src = ctx.createMediaStreamSource(stream);
+  micGain = ctx.createGain();
+  const delay = ctx.createDelay(1.0);
+  delay.delayTime.value = 0.28;
+  fb = ctx.createGain();
+  wet = ctx.createGain();
+
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -6;
+  limiter.knee.value = 0;
+  limiter.ratio.value = 20;
+  limiter.attack.value = 0.003;
+  limiter.release.value = 0.1;
+
+  analyser = ctx.createAnalyser();
+  analyser.fftSize = 256;
+  analyser.smoothingTimeConstant = 0.6;
+
+  src.connect(micGain);
+  micGain.connect(limiter);
+  micGain.connect(delay);
+  delay.connect(wet);
+  wet.connect(limiter);
+  delay.connect(fb);
+  fb.connect(delay);
+  limiter.connect(ctx.destination);
+  limiter.connect(analyser);
+
+  applyVolume();
+  applyEcho();
+
+  try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+
+  running = true;
+  $('card').classList.add('live');
+  $('status').textContent = 'Mic is live';
+  $('btnText').textContent = 'TAP TO TURN MIC OFF';
+  updateMeter();
+}
+
+function stop() {
+  running = false;
+  cancelAnimationFrame(raf);
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  if (ctx) ctx.close();
+  if (wakeLock) { wakeLock.release(); wakeLock = null; }
+  resetMeter();
+  $('card').classList.remove('live');
+  $('status').textContent = 'Mic is off';
+  $('btnText').textContent = 'TAP TO TURN MIC ON';
+}
+
+function applyVolume() {
+  const el = $('vol');
+  $('volVal').textContent = el.value + '%';
+  fill(el);
+  if (micGain) micGain.gain.setTargetAtTime(el.value / 100, ctx.currentTime, 0.02);
+}
+
+function applyEcho() {
+  const el = $('echo');
+  const e = el.value / 100;
+  $('echoVal').textContent = el.value + '%';
+  fill(el);
+  if (wet) {
+    wet.gain.setTargetAtTime(e, ctx.currentTime, 0.02);
+    fb.gain.setTargetAtTime(e * 0.55, ctx.currentTime, 0.02);
+  }
+}
+
+$('toggle').addEventListener('click', () => running ? stop() : start());
+$('vol').addEventListener('input', applyVolume);
+$('echo').addEventListener('input', applyEcho);
+window.addEventListener('resize', () => { sizeCanvas(); renderMeter(); });
+
+sizeCanvas();
+renderMeter();
+fill($('vol')); fill($('echo'));
+</script>
+</body>
+</html>
